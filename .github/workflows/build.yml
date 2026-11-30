@@ -1,0 +1,41 @@
+name: Build Live Photo Importer
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+      - name: Build simulator and iPhone
+        run: |
+          set -o pipefail
+          xcodebuild -project LivePairImporter.xcodeproj -scheme LivePairImporter -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' -derivedDataPath build-sim CODE_SIGNING_ALLOWED=NO build 2>&1 | tee simulator-build.log
+          xcodebuild -project LivePairImporter.xcodeproj -scheme LivePairImporter -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | tee device-build.log
+      - name: Package unsigned IPA
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/LivePairImporter.app Payload/
+          test -f Payload/LivePairImporter.app/LivePairImporter
+          plutil -lint Payload/LivePairImporter.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :NSPhotoLibraryAddUsageDescription' Payload/LivePairImporter.app/Info.plist
+          zip -qr LivePairImporter-unsigned.ipa Payload
+          shasum -a 256 LivePairImporter-unsigned.ipa > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: livepairimporter-build
+          path: |
+            LivePairImporter-unsigned.ipa
+            SHA256SUMS.txt
+            simulator-build.log
+            device-build.log
+          retention-days: 14
