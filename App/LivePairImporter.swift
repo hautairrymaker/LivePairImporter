@@ -34,8 +34,9 @@ struct ArchiveLoader {
                 for entry in archive {
                     total += UInt64(entry.uncompressedSize)
                     guard total <= 1_000_000_000, entry.type != .symlink else { throw ImportError(message: "压缩包过大或包含不支持的链接") }
-                    let target = dest.appendingPathComponent(entry.path).standardizedFileURL
-                    guard target.path.hasPrefix(dest.standardizedFileURL.path + "/") else { throw ImportError(message: "压缩包路径无效") }
+                    guard ArchivePathSafety.isSafe(entry.path) else {
+                        throw ImportError(message: "压缩包路径无效：\(entry.path)")
+                    }
                 }
                 try fm.unzipItem(at: copy, to: dest)
                 try fm.removeItem(at: copy)

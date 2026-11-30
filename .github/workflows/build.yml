@@ -11,6 +11,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
+      - name: Regression check archive paths
+        run: |
+          swiftc App/ArchivePathSafety.swift Tests/main.swift -o /tmp/check-archive-paths
+          /tmp/check-archive-paths
       - name: Generate project
         run: |
           brew install xcodegen
